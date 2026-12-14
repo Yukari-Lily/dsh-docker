@@ -1,4 +1,8 @@
 - id: connection
   config:
     trustedHosts: !!js ctx.webStartup.trustedHosts
+
+# 0.3.0 起该字段归属 authentication-token；留在 connection 上会被静默忽略，退回默认 30 天。
+- id: authentication-token
+  config:
     cookieMaxAgeDays: 365

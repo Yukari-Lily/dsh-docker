@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-slim
+FROM node:24.24.0-slim
 
 ARG DSH_VERSION=latest
 ARG NPM_REGISTRY=https://registry.npmjs.org/
