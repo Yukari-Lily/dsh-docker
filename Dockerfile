@@ -10,9 +10,9 @@ ENV HOME=/data \
     DSH_HOME=/data/.dsh \
     npm_config_cache=/tmp/npm-cache \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    TZ=Asia/Shanghai \
-    LANG=zh_CN.UTF-8 \
-    LC_ALL=zh_CN.UTF-8 \
+    TZ=Asia/Tokyo \
+    LANG=ja_JP.UTF-8 \
+    LC_ALL=ja_JP.UTF-8 \
     DSH_BROWSER_VIRTUAL_DISPLAY=1
 
 RUN set -eux; \
@@ -21,7 +21,7 @@ RUN set -eux; \
         tini gosu git ripgrep jq curl ca-certificates tzdata \
         openssh-client bubblewrap python3 make g++ \
         xvfb xauth locales fonts-liberation fonts-noto-cjk fonts-noto-color-emoji; \
-    sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/; s/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
+    sed -i 's/^# *ja_JP.UTF-8 UTF-8/ja_JP.UTF-8 UTF-8/; s/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/; s/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
     locale-gen; \
     mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
