@@ -4,18 +4,34 @@ FROM node:24.24.0-slim
 ARG DSH_VERSION=latest
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 ARG GYP_DEVDIR=/usr/local/share/node-gyp
+ARG TARGETARCH
 
 ENV HOME=/data \
     DSH_HOME=/data/.dsh \
     npm_config_cache=/tmp/npm-cache \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    TZ=Asia/Shanghai
+    TZ=Asia/Shanghai \
+    LANG=zh_CN.UTF-8 \
+    LC_ALL=zh_CN.UTF-8 \
+    DSH_BROWSER_VIRTUAL_DISPLAY=1
 
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         tini gosu git ripgrep jq curl ca-certificates tzdata \
-        openssh-client bubblewrap python3 make g++; \
+        openssh-client bubblewrap python3 make g++ \
+        xvfb xauth locales fonts-liberation fonts-noto-cjk fonts-noto-color-emoji; \
+    sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/; s/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
+    locale-gen; \
+    mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    if [ "${arch}" = "amd64" ]; then \
+        curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/chrome.deb; \
+        apt-get install -y --no-install-recommends /tmp/chrome.deb; \
+        rm -f /tmp/chrome.deb; \
+    else \
+        apt-get install -y --no-install-recommends chromium; \
+    fi; \
     corepack enable; \
     rm -rf /var/lib/apt/lists/*
 
