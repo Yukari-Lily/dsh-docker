@@ -1,60 +1,114 @@
 #!/usr/bin/env node
-let versions;
-try {
-  versions = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-} catch {
-  process.exit(1);
-}
-if (!Array.isArray(versions) || versions.length === 0) process.exit(1);
+'use strict'
+const fs = require('node:fs')
 
-const pre = (v) => v.split('+')[0].split('-');
-const nums = (v) => pre(v)[0].split('.').map(Number);
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+const VALID_CHANNELS = new Set(['stable', 'rc', 'beta', 'alpha', 'all'])
+
+function isValidSemver(v) {
+  return typeof v === 'string' && SEMVER_RE.test(v)
+}
+
+function splitSemver(v) {
+  const noBuild = v.split('+')[0]
+  const dash = noBuild.indexOf('-')
+  if (dash === -1) return [noBuild, undefined]
+  return [noBuild.slice(0, dash), noBuild.slice(dash + 1)]
+}
 
 function cmp(a, b) {
-  const [an, bn] = [nums(a), nums(b)];
-  for (let i = 0; i < 3; i++) if (an[i] !== bn[i]) return an[i] - bn[i];
-  const [ap, bp] = [pre(a)[1], pre(b)[1]];
-  if (ap === undefined || bp === undefined) {
-    return ap === bp ? 0 : ap === undefined ? 1 : -1;
+  const [aCore, aPre] = splitSemver(a)
+  const [bCore, bPre] = splitSemver(b)
+  const an = aCore.split('.').map(Number)
+  const bn = bCore.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    if (an[i] !== bn[i]) return an[i] - bn[i]
   }
-  const [A, B] = [ap.split('.'), bp.split('.')];
+  if (aPre === undefined || bPre === undefined) {
+    return aPre === bPre ? 0 : aPre === undefined ? 1 : -1
+  }
+  const A = aPre.split('.')
+  const B = bPre.split('.')
   for (let i = 0; i < A.length || i < B.length; i++) {
-    if (A[i] === undefined) return -1;
-    if (B[i] === undefined) return 1;
-    const [x, y] = [/^\d+$/.test(A[i]), /^\d+$/.test(B[i])];
-    if (x && y) {
-      const d = A[i] - B[i];
-      if (d) return d;
-    } else if (x !== y) {
-      return x ? -1 : 1;
+    if (A[i] === undefined) return -1
+    if (B[i] === undefined) return 1
+    const aNum = /^\d+$/.test(A[i])
+    const bNum = /^\d+$/.test(B[i])
+    if (aNum && bNum) {
+      const diff = Number(A[i]) - Number(B[i])
+      if (diff !== 0) return diff
+    } else if (aNum !== bNum) {
+      return aNum ? -1 : 1
     } else if (A[i] !== B[i]) {
-      return A[i] < B[i] ? -1 : 1;
+      return A[i] < B[i] ? -1 : 1
     }
   }
-  return 0;
+  return 0
 }
 
-const channel = (process.argv[2] || process.env.DSH_CHANNEL || 'rc').toLowerCase();
-
 function matchChannel(v, ch) {
-  const p = pre(v)[1];
-  if (!p) return true;
-  const tag = p.split('.')[0].toLowerCase();
+  if (!VALID_CHANNELS.has(ch)) {
+    throw new Error(`未知通道: ${ch}（可选: stable, rc, beta, alpha, all）`)
+  }
+  if (!isValidSemver(v)) return false
+  const [, pre] = splitSemver(v)
+  if (!pre) return true
+  const tag = pre.split('.')[0].toLowerCase()
   switch (ch) {
     case 'stable':
-      return false;
+      return false
     case 'rc':
-      return tag === 'rc';
+      return tag === 'rc'
     case 'beta':
-      return tag === 'rc' || tag === 'beta';
+      return tag === 'rc' || tag === 'beta'
     case 'alpha':
     case 'all':
-    default:
-      return true;
+      return true
   }
 }
 
-const candidates = versions.filter((v) => matchChannel(v, channel));
-if (candidates.length === 0) process.exit(1);
+function pickNewest(input, channel = 'rc') {
+  const ch = String(channel).trim().toLowerCase()
+  if (!VALID_CHANNELS.has(ch)) {
+    throw new Error(`未知通道: ${ch}（可选: stable, rc, beta, alpha, all）`)
+  }
+  const list = typeof input === 'string' ? [input] : input
+  if (!Array.isArray(list) || list.length === 0) return null
+  const candidates = list.filter((v) => matchChannel(v, ch))
+  if (candidates.length === 0) return null
+  return candidates.reduce((max, v) => (cmp(v, max) > 0 ? v : max))
+}
 
-console.log(candidates.reduce((max, v) => (cmp(v, max) > 0 ? v : max)));
+function main(argv = process.argv.slice(2)) {
+  if (argv[0] === '--compare') {
+    const [, a, b] = argv
+    if (!isValidSemver(a) || !isValidSemver(b)) {
+      process.exit(2)
+    }
+    process.exit(cmp(a, b) > 0 ? 0 : 1)
+  }
+
+  let parsed
+  try {
+    parsed = JSON.parse(fs.readFileSync(0, 'utf8'))
+  } catch {
+    process.exit(1)
+  }
+
+  const channel = argv[0] || process.env.DSH_CHANNEL || 'rc'
+  let newest
+  try {
+    newest = pickNewest(parsed, channel)
+  } catch (err) {
+    process.stderr.write(`[dsh] ${err.message}\n`)
+    process.exit(1)
+  }
+  if (!newest) process.exit(1)
+  process.stdout.write(`${newest}\n`)
+}
+
+module.exports = { cmp, isValidSemver, matchChannel, pickNewest }
+
+if (require.main === module) {
+  main()
+}

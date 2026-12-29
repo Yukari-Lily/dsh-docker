@@ -4,3 +4,6 @@ compose.yml
 README.md
 NOTES.md
 .git/
+test/
+Yukari-dsh-plugin/
+Yukari-dsh-plugin-*/

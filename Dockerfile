@@ -8,7 +8,6 @@ ARG TARGETARCH
 
 ENV HOME=/data \
     DSH_HOME=/data/.dsh \
-    npm_config_cache=/tmp/npm-cache \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     TZ=Asia/Tokyo \
     LANG=ja_JP.UTF-8 \
@@ -33,24 +32,28 @@ RUN set -eux; \
         apt-get install -y --no-install-recommends chromium; \
     fi; \
     corepack enable; \
+    apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
+    export npm_config_cache=/tmp/npm-cache; \
     npm install -g node-gyp "@deepseek-ai/dsh@${DSH_VERSION}" \
         --registry="${NPM_REGISTRY}" --no-fund --no-audit --loglevel=error; \
-    npm_config_devdir="${GYP_DEVDIR}" node-gyp install
+    npm_config_devdir="${GYP_DEVDIR}" node-gyp install; \
+    rm -rf /tmp/npm-cache /root/.npm
 
 COPY docker/fix-node-pty.sh   /usr/local/bin/
 COPY docker/entrypoint.sh     /usr/local/bin/
 COPY docker/newest-version.js /usr/local/bin/
 COPY docker/check-dsh-tree.js /usr/local/bin/
 COPY docker/dsh.patch.yml     /etc/dsh/dsh.patch.yml
-RUN chmod +x /usr/local/bin/fix-node-pty.sh /usr/local/bin/entrypoint.sh
+RUN chmod 755 /usr/local/bin/fix-node-pty.sh /usr/local/bin/entrypoint.sh \
+        /usr/local/bin/newest-version.js /usr/local/bin/check-dsh-tree.js
 
-RUN GYP_DEVDIR="${GYP_DEVDIR}" /usr/local/bin/fix-node-pty.sh; \
-    chown -R node:node /usr/local/lib/node_modules /usr/local/bin
+RUN GYP_DEVDIR="${GYP_DEVDIR}" /usr/local/bin/fix-node-pty.sh /usr/local/lib/node_modules/@deepseek-ai/dsh
 
 ENV NPM_CONFIG_PREFIX=/data/.npm-global \
+    npm_config_cache=/data/.npm-cache \
     PATH=/data/.npm-global/bin:$PATH
 
 WORKDIR /workspace

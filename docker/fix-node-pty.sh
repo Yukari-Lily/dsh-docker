@@ -2,26 +2,26 @@
 set -eu
 
 GYP_DEVDIR="${GYP_DEVDIR:-/usr/local/share/node-gyp}"
-dsh_root="$(npm root -g)/@deepseek-ai/dsh"
+dsh_root="${1:-$(npm root -g)/@deepseek-ai/dsh}"
 pty="$dsh_root/node_modules/node-pty"
 
 [ -d "$pty" ] || exit 0
 
-loadable() {
-  node -e 'require(process.argv[1])' "$pty" >/dev/null 2>&1
+probe() {
+  node -e 'require(process.argv[1])' "$pty" 2>&1
 }
 
-if loadable; then
+if err="$(probe)"; then
   exit 0
 fi
 
 printf '[dsh] node-pty 加载失败，现存二进制的报错：\n' >&2
-node -e 'require(process.argv[1])' "$pty" 2>&1 | head -n 20 >&2 || true
+printf '%s\n' "$err" | head -n 20 >&2
 
 if [ -d "$pty/build" ]; then
   printf '[dsh] 清除 %s\n' "$pty/build" >&2
   rm -rf "$pty/build"
-  if loadable; then
+  if probe >/dev/null; then
     printf '[dsh] node-pty 使用 prebuilds 成功\n' >&2
     exit 0
   fi
@@ -31,11 +31,11 @@ printf '[dsh] 重新编译 node-pty…\n' >&2
 cd "$pty"
 npm_config_devdir="$GYP_DEVDIR" node-gyp rebuild
 
-if loadable; then
+if err="$(probe)"; then
   printf '[dsh] node-pty 编译完成\n' >&2
   exit 0
 fi
 
 printf '[dsh] node-pty 编译后仍加载失败：\n' >&2
-node -e 'require(process.argv[1])' "$pty" 2>&1 | head -n 40 >&2 || true
+printf '%s\n' "$err" | head -n 40 >&2
 exit 1

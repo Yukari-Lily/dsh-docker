@@ -6,14 +6,39 @@ on:
     paths-ignore:
       - 'README.md'
       - '.gitignore'
+      - 'compose.yml'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: yukari-lily/dsh
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check shell scripts syntax
+        run: sh -n docker/entrypoint.sh docker/fix-node-pty.sh
+
+      - name: Run unit tests
+        run: node --test test/*.test.js
+
   build-and-push:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
